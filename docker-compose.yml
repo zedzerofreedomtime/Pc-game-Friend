@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pc-builder-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pc_builder
+    ports:
+      - "55432:5432"
+    volumes:
+      - pc_builder_postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: pc-builder-redis
+    restart: unless-stopped
+    ports:
+      - "56379:6379"
+
+volumes:
+  pc_builder_postgres:
