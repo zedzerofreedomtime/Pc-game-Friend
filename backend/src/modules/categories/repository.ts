@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { query } from "@/lib/db";
+import { demoCategories, isDemoMode } from "@/lib/demo-data";
 import { slugify } from "@/lib/slug";
 
 export const categorySchema = z.object({
@@ -13,6 +14,8 @@ export type Category = {
 };
 
 export async function listCategories() {
+  if (isDemoMode()) return demoCategories;
+
   const result = await query<Category>(
     `SELECT id, name, slug
      FROM categories

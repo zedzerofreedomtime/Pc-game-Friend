@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { demoProducts, isDemoMode } from "@/lib/demo-data";
 
 type CartItemRow = {
   id: number;
@@ -13,6 +14,42 @@ type CartItemRow = {
   subtotal: string;
 };
 
+const demoCarts = new Map<number, { productId: number; quantity: number }[]>();
+
+function getDemoCartItems(userId: number) {
+  return demoCarts.get(userId) ?? [];
+}
+
+function setDemoCartItems(userId: number, items: { productId: number; quantity: number }[]) {
+  demoCarts.set(userId, items);
+}
+
+function buildDemoCart(userId: number) {
+  const items = getDemoCartItems(userId).flatMap((item, index) => {
+    const product = demoProducts.find((demoProduct) => demoProduct.id === item.productId && demoProduct.is_active);
+    if (!product) return [];
+    const subtotal = product.price * item.quantity;
+    return [{
+      id: index + 1,
+      product_id: product.id,
+      name: product.name,
+      brand: product.brand,
+      category_name: product.category_name,
+      image_url: product.image_url,
+      stock: product.stock,
+      quantity: item.quantity,
+      price_at_time: product.price,
+      subtotal,
+    }];
+  });
+
+  return {
+    id: userId,
+    items,
+    total: items.reduce((sum, item) => sum + item.subtotal, 0),
+  };
+}
+
 async function ensureCart(userId: number) {
   const result = await query<{ id: number }>(
     `INSERT INTO carts (user_id)
@@ -26,6 +63,8 @@ async function ensureCart(userId: number) {
 }
 
 export async function getCart(userId: number) {
+  if (isDemoMode()) return buildDemoCart(userId);
+
   const cartId = await ensureCart(userId);
   const result = await query<CartItemRow>(
     `SELECT
@@ -61,6 +100,21 @@ export async function getCart(userId: number) {
 }
 
 export async function addCartItem(userId: number, productId: number, quantity: number) {
+  if (isDemoMode()) {
+    const product = demoProducts.find((item) => item.id === productId && item.is_active);
+    if (!product) return { ok: false as const, message: "Product not found." };
+    const items = getDemoCartItems(userId);
+    const existing = items.find((item) => item.productId === productId);
+    const nextQuantity = (existing?.quantity ?? 0) + quantity;
+    if (nextQuantity > product.stock) {
+      return { ok: false as const, message: "Cannot add more than available stock." };
+    }
+    if (existing) existing.quantity = nextQuantity;
+    else items.push({ productId, quantity });
+    setDemoCartItems(userId, items);
+    return { ok: true as const, cart: buildDemoCart(userId) };
+  }
+
   const cartId = await ensureCart(userId);
   const productResult = await query<{ price: string; stock: number }>(
     `SELECT price, stock
@@ -97,6 +151,20 @@ export async function addCartItem(userId: number, productId: number, quantity: n
 }
 
 export async function updateCartItem(userId: number, itemId: number, quantity: number) {
+  if (isDemoMode()) {
+    const items = getDemoCartItems(userId);
+    const index = itemId - 1;
+    if (!items[index]) return { ok: false as const, message: "Cart item not found." };
+    const product = demoProducts.find((item) => item.id === items[index].productId);
+    if (product && quantity > product.stock) {
+      return { ok: false as const, message: "Cannot add more than available stock." };
+    }
+    if (quantity === 0) items.splice(index, 1);
+    else items[index].quantity = quantity;
+    setDemoCartItems(userId, items);
+    return { ok: true as const, cart: buildDemoCart(userId) };
+  }
+
   const cartId = await ensureCart(userId);
 
   if (quantity === 0) {
@@ -133,6 +201,13 @@ export async function updateCartItem(userId: number, itemId: number, quantity: n
 }
 
 export async function removeCartItem(userId: number, itemId: number) {
+  if (isDemoMode()) {
+    const items = getDemoCartItems(userId);
+    items.splice(itemId - 1, 1);
+    setDemoCartItems(userId, items);
+    return buildDemoCart(userId);
+  }
+
   const cartId = await ensureCart(userId);
   await query(
     `DELETE FROM cart_items
@@ -144,6 +219,11 @@ export async function removeCartItem(userId: number, itemId: number) {
 }
 
 export async function clearCart(userId: number) {
+  if (isDemoMode()) {
+    setDemoCartItems(userId, []);
+    return buildDemoCart(userId);
+  }
+
   const cartId = await ensureCart(userId);
   await query(`DELETE FROM cart_items WHERE cart_id = $1`, [cartId]);
   return getCart(userId);

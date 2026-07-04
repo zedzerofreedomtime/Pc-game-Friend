@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { demoProducts, isDemoMode } from "@/lib/demo-data";
 import type { PcBuilderInput } from "@/modules/pc-builder/schemas";
 
 type BuilderProduct = {
@@ -102,6 +103,20 @@ function fitBudget(items: PickedItem[], budget: number, products: BuilderProduct
 }
 
 export async function recommendPcBuild(input: PcBuilderInput) {
+  if (isDemoMode()) {
+    const demoRows = demoProducts.map((item) => ({
+      id: item.id,
+      name: item.name,
+      brand: item.brand,
+      category_name: item.category_name,
+      price: String(item.price),
+      stock: item.stock,
+      image_url: item.image_url,
+      specification: item.specification,
+    }));
+    return buildRecommendation(input, demoRows);
+  }
+
   const result = await query<BuilderProduct>(
     `SELECT p.id, p.name, p.brand, c.name AS category_name, p.price, p.stock,
             p.image_url, p.specification
@@ -113,7 +128,10 @@ export async function recommendPcBuild(input: PcBuilderInput) {
     [requiredCategories],
   );
 
-  const products = result.rows;
+  return buildRecommendation(input, result.rows);
+}
+
+function buildRecommendation(input: PcBuilderInput, products: BuilderProduct[]) {
   const items: PickedItem[] = [];
 
   const allocations: Record<PcBuilderInput["usage_type"], Record<string, number>> = {

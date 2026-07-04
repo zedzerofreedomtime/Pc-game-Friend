@@ -4,6 +4,7 @@ import type { SignOptions } from "jsonwebtoken";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { query } from "@/lib/db";
+import { demoUsers, isDemoMode } from "@/lib/demo-data";
 
 export type AuthUser = {
   id: number;
@@ -55,6 +56,11 @@ export function signToken(user: AuthUser) {
 }
 
 export async function getUserByEmail(email: string) {
+  if (isDemoMode()) {
+    const user = demoUsers.find((item) => item.email === email.toLowerCase());
+    return user ? { ...user, password_hash: user.password } : null;
+  }
+
   const result = await query<UserRow>(
     `SELECT id, name, email, password_hash, role
      FROM users
@@ -66,6 +72,11 @@ export async function getUserByEmail(email: string) {
 }
 
 export async function getUserById(id: number) {
+  if (isDemoMode()) {
+    const user = demoUsers.find((item) => item.id === id);
+    return user ? publicUser(user) : null;
+  }
+
   const result = await query<AuthUser>(
     `SELECT id, name, email, role
      FROM users

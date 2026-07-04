@@ -1,5 +1,6 @@
 import { cacheDeleteByPrefix, cacheGet, cacheSet } from "@/lib/redis";
 import { query } from "@/lib/db";
+import { demoListProducts, demoProducts, isDemoMode } from "@/lib/demo-data";
 import { slugify } from "@/lib/slug";
 import type { Product, ProductFilters } from "@/modules/products/types";
 import type { ProductInput } from "@/modules/products/schemas";
@@ -74,6 +75,8 @@ const productSelect = `
 `;
 
 export async function listProducts(filters: ProductFilters, includeInactive = false) {
+  if (isDemoMode()) return demoListProducts(filters, includeInactive);
+
   const page = filters.page ?? 1;
   const limit = filters.limit ?? 12;
   const offset = (page - 1) * limit;
@@ -117,6 +120,10 @@ export async function listProducts(filters: ProductFilters, includeInactive = fa
 }
 
 export async function getProductById(id: number, includeInactive = false) {
+  if (isDemoMode()) {
+    return demoProducts.find((item) => item.id === id && (includeInactive || item.is_active)) ?? null;
+  }
+
   const result = await query<ProductRow>(
     `${productSelect}
      WHERE p.id = $1 ${includeInactive ? "" : "AND p.is_active = true"}`,
@@ -128,6 +135,30 @@ export async function getProductById(id: number, includeInactive = false) {
 }
 
 export async function createProduct(input: ProductInput) {
+  if (isDemoMode()) {
+    const categoryName = ["CPU", "GPU", "RAM", "SSD", "Mainboard", "PSU", "Case", "Monitor", "Keyboard", "Mouse"][
+      input.category_id - 1
+    ] ?? "CPU";
+    const item = {
+      id: Math.max(...demoProducts.map((product) => product.id)) + 1,
+      name: input.name,
+      slug: slugify(input.name),
+      brand: input.brand,
+      category_id: input.category_id,
+      category_name: categoryName,
+      category_slug: slugify(categoryName),
+      price: input.price,
+      stock: input.stock,
+      image_url: input.image_url,
+      description: input.description,
+      specification: input.specification,
+      is_active: input.is_active,
+      created_at: new Date().toISOString(),
+    };
+    demoProducts.unshift(item);
+    return item;
+  }
+
   const result = await query<ProductRow>(
     `WITH created AS (
        INSERT INTO products
@@ -156,6 +187,18 @@ export async function createProduct(input: ProductInput) {
 }
 
 export async function updateProduct(id: number, input: ProductInput) {
+  if (isDemoMode()) {
+    const index = demoProducts.findIndex((item) => item.id === id);
+    if (index === -1) return null;
+    demoProducts[index] = {
+      ...demoProducts[index],
+      ...input,
+      slug: slugify(input.name),
+      category_slug: demoProducts[index].category_slug,
+    };
+    return demoProducts[index];
+  }
+
   const result = await query<ProductRow>(
     `WITH updated AS (
        UPDATE products
@@ -195,6 +238,13 @@ export async function updateProduct(id: number, input: ProductInput) {
 }
 
 export async function deactivateProduct(id: number) {
+  if (isDemoMode()) {
+    const item = demoProducts.find((product) => product.id === id);
+    if (!item) return false;
+    item.is_active = false;
+    return true;
+  }
+
   const result = await query<{ id: number }>(
     `UPDATE products
      SET is_active = false

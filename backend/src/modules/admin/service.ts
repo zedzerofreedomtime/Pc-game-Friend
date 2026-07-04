@@ -1,6 +1,58 @@
 import { query } from "@/lib/db";
+import { demoProducts, isDemoMode } from "@/lib/demo-data";
 
 export async function getDashboardSummary() {
+  if (isDemoMode()) {
+    const lowStock = demoProducts
+      .filter((item) => item.is_active && item.stock > 0 && item.stock < 5)
+      .slice(0, 10)
+      .map((item) => ({ id: item.id, name: item.name, stock: item.stock, category_name: item.category_name }));
+    const outOfStock = demoProducts
+      .filter((item) => item.is_active && item.stock === 0)
+      .slice(0, 10)
+      .map((item) => ({ id: item.id, name: item.name, stock: item.stock, category_name: item.category_name }));
+    const sales = demoProducts.slice(0, 8).map((item, index) => ({
+      id: item.id,
+      name: item.name,
+      category_name: item.category_name,
+      sold_quantity: Math.max(0, 12 - index),
+      revenue: item.price * Math.max(0, 12 - index),
+    }));
+
+    return {
+      totals: {
+        products: demoProducts.filter((item) => item.is_active).length,
+        users: 1,
+        orders: 2,
+        revenue: 11770,
+      },
+      recentOrders: [
+        {
+          id: 1,
+          order_number: "PCB-DEMO-001",
+          customer_name: "Friend",
+          total_price: 10580,
+          payment_method: "bank_transfer",
+          status: "pending_payment",
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 2,
+          order_number: "PCB-DEMO-002",
+          customer_name: "Admin",
+          total_price: 1190,
+          payment_method: "cash_on_delivery",
+          status: "paid",
+          created_at: new Date().toISOString(),
+        },
+      ],
+      lowStock,
+      outOfStock,
+      bestSellers: sales,
+      slowSellers: [...sales].reverse(),
+    };
+  }
+
   const [
     products,
     users,
