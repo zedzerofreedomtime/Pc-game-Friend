@@ -98,6 +98,34 @@ User:  user@example.com / user123456
 
 See [docs/API.md](docs/API.md).
 
+## Vercel Serverless Functions
+
+The backend is ready for Vercel Serverless Functions. Every file under
+`backend/src/app/api/**/route.ts` is a Next.js Route Handler and is deployed by
+Vercel as a function.
+
+Recommended Vercel setup:
+
+- Create one Vercel project for `backend` with Root Directory set to `backend`.
+- Create one Vercel project for `frontend` with Root Directory set to `frontend`.
+- Set backend environment variables from `backend/.env.example`.
+- Set frontend `NEXT_PUBLIC_API_URL` to the deployed backend URL.
+
+Backend function configuration lives in `backend/vercel.json`:
+
+- `fluid: true` enables Fluid Compute for better serverless concurrency.
+- `regions: ["sin1"]` keeps functions close to Thailand/Southeast Asia.
+- `maxDuration: 30` and `memory: 1024` are applied to API route handlers.
+
+Serverless readiness endpoint:
+
+```text
+GET /api/serverless
+```
+
+Use this endpoint after deployment to verify that the backend is running on
+Vercel Functions.
+
 ## Future Improvements
 
 - Payment gateway

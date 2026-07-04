@@ -8,6 +8,13 @@ Protected endpoints require:
 Authorization: Bearer <jwt_token>
 ```
 
+## Runtime
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/health` | Backend health check |
+| GET | `/api/serverless` | Verify Vercel Node.js Serverless Function runtime |
+
 ## Auth
 
 | Method | Endpoint | Description |
